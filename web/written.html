@@ -1,0 +1,721 @@
+<title>Written Bouquet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Full-bleed night scene; the bouquet is the page. Counter top-left, words and code bottom-centre.
+     Single dark look by choice: the text-petals only glow against black. */
+  :root {
+    --ink: #0a0406;
+    --petal: #ff8cc0;
+    --petal-soft: #f7c4da;
+    --paper: #fbe9f1;
+    --muted: #9b7a88;
+    --panel: rgba(24, 8, 15, 0.78);
+    --panel-line: rgba(255, 140, 192, 0.14);
+    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--serif);
+  }
+  canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas#scene:active { cursor: grabbing; }
+
+  .count {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    left: max(18px, env(safe-area-inset-left, 0px));
+    pointer-events: none;
+    display: grid;
+    gap: 2px;
+  }
+  .count b {
+    font-weight: 400;
+    font-size: clamp(2rem, 5.5vh, 3.4rem);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .count span { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--muted); }
+
+  .hint {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 22px);
+    right: max(18px, env(safe-area-inset-right, 0px));
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-align: right;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    max-width: 40vw;
+  }
+  .hint.shown { opacity: 0.8; }
+
+  .bottom {
+    position: fixed;
+    inset: auto 0 0;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  h1 {
+    margin: 0;
+    font-weight: 400;
+    font-size: clamp(1.45rem, 3.6vh, 2.3rem);
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+    max-width: 24ch;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 1.6s ease, transform 1.6s ease;
+  }
+  h1.shown { opacity: 1; transform: none; }
+  h1 em { color: var(--petal-soft); }
+
+  .code {
+    width: min(560px, 100%);
+    box-sizing: border-box;
+    background: var(--panel);
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: clamp(0.62rem, 1.5vh, 0.78rem);
+    line-height: 1.55;
+    overflow: hidden;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .code header {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--panel-line);
+    color: var(--petal);
+    font-size: 0.92em;
+  }
+  .code header span:last-child { color: var(--muted); margin-left: auto; }
+  .lines { padding: 6px 0 8px; min-height: calc(6 * 1.55em); }
+  .ln { display: flex; white-space: pre; padding: 0 12px; }
+  .ln.now { background: rgba(255, 140, 192, 0.07); }
+  .no { width: 2.6em; flex: none; color: #5d4450; text-align: right; padding-right: 1em; }
+  .src { color: #d9c3cd; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .kw { color: #c792ea; }
+  .str { color: var(--petal); }
+  .cm { color: #6f5a64; font-style: italic; }
+  .caret { display: inline-block; width: 0.55em; height: 1.1em; vertical-align: -0.2em; background: var(--petal); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .nogl {
+    position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    font-size: 1.4rem;
+  }
+
+  @media (max-width: 520px) {
+    .hint { display: none; }
+    .lines { min-height: calc(4 * 1.55em); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    h1, .hint { transition: none; }
+    .caret { animation: none; }
+  }
+</style>
+
+<canvas id="scene" aria-label="A 3D bouquet of pink roses and lilies whose petals are made of written words"></canvas>
+
+<div class="count" aria-live="off">
+  <b id="count">0</b>
+  <span>words, every one about you</span>
+</div>
+<p class="hint" id="hint">drag to turn it<br>scroll or pinch to read the petals</p>
+
+<div class="bottom">
+  <h1 id="title">every petal here is something <em>true about you</em></h1>
+  <div class="code" aria-hidden="true">
+    <header><span>bouquet.js</span><span id="lang">roses · lilies</span></header>
+    <div class="lines" id="lines"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ---------------------------------------------------------------------------
+// The words. Change these to your own: every petal is written from this list.
+// ---------------------------------------------------------------------------
+const LINES = [
+  "the way you laugh at your own jokes",
+  "you remember the little things",
+  "you make ordinary days feel like weekends",
+  "the 3am conversations",
+  "you always text back",
+  "you never let me give up",
+  "your playlists",
+  "you show up, every time",
+  "how kind you are to strangers",
+  "you make me braver",
+  "you share your fries",
+  "your honesty, even when it stings",
+  "you believe in me more than I do",
+  "your laugh is contagious",
+  "you make hard days lighter",
+  "how excited you get about tiny things",
+  "your random voice notes",
+  "you listen, really listen",
+  "your courage",
+  "every inside joke we have",
+  "the way you dance badly on purpose",
+  "you notice when I go quiet",
+  "the memes at exactly the right time",
+  "how much you care about everyone",
+  "you make plans actually happen",
+  "you are the first person I want to tell things to",
+  "you make me laugh until it hurts",
+  "your weird snacks",
+  "you always know what to say",
+  "the long walks",
+  "your calm in the middle of chaos",
+  "you make silence comfortable",
+  "your stories",
+  "you dream big",
+  "you make me feel seen",
+  "you keep your promises",
+  "how you hype me up",
+  "your strength",
+  "the world is better with you in it",
+  "thank you for being you",
+];
+</script>
+<script>
+(() => {
+  const THREE = window.THREE;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // A name after # in the link makes it personal: ...#Priya
+  const who = decodeURIComponent(location.hash.slice(1)).replace(/[-_]+/g, " ").trim();
+  if (who) document.querySelector("#title em").textContent = "true about " + who;
+
+  const canvas = document.getElementById("scene");
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (e) {
+    document.body.insertAdjacentHTML("beforeend", '<p class="nogl">This bouquet needs WebGL, which this browser has turned off.</p>');
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#0a0406");
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 100);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.target.set(0, -1.2, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.enablePan = false;
+  controls.minDistance = 0.9;
+  controls.maxDistance = 14;
+  controls.autoRotate = !reduced;
+  controls.autoRotateSpeed = 0.55;
+
+  const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+
+  // ---------------------------------------------------------------- textures made of words
+
+  const PALETTES = {
+    hot:    { base: ["#4a0c28", "#6e1a40"], hue: 334, sat: 82, lo: 56, hi: 80, edge: "#ffc2dd" },
+    blush:  { base: ["#521833", "#77284d"], hue: 338, sat: 74, lo: 64, hi: 86, edge: "#ffd6e8" },
+    pastel: { base: ["#5a2a3e", "#7d3d58"], hue: 342, sat: 66, lo: 72, hi: 91, edge: "#ffe8f1" },
+    lily:   { base: ["#560f33", "#6b1740"], hue: 330, sat: 84, lo: 58, hi: 90, edge: "#fff3f8", whiteEdge: true },
+    leaf:   { base: ["#06180d", "#0b2614"], hue: 140, sat: 42, lo: 30, hi: 58, edge: "#7fd39a" },
+    paper:  { base: ["#1a0b10", "#24111a"], hue: 345, sat: 35, lo: 48, hi: 74, edge: "#f7d6e4" },
+  };
+
+  function shapePath(shape, w, h) {
+    const p = new Path2D();
+    if (shape === "rose") {
+      p.moveTo(w * 0.40, h);
+      p.bezierCurveTo(w * 0.02, h * 0.62, w * 0.02, h * 0.12, w * 0.28, h * 0.035);
+      p.quadraticCurveTo(w * 0.42, h * 0.0, w * 0.5, h * 0.05);
+      p.quadraticCurveTo(w * 0.58, h * 0.0, w * 0.72, h * 0.035);
+      p.bezierCurveTo(w * 0.98, h * 0.12, w * 0.98, h * 0.62, w * 0.60, h);
+    } else if (shape === "lily" || shape === "leaf") {
+      const k = shape === "leaf" ? 0.02 : 0.0;
+      p.moveTo(w * 0.42, h);
+      p.bezierCurveTo(w * k, h * 0.68, w * 0.22, h * 0.18, w * 0.5, h * 0.004);
+      p.bezierCurveTo(w * 0.78, h * 0.18, w * (1 - k), h * 0.68, w * 0.58, h);
+    } else {
+      p.rect(0, 0, w, h);
+    }
+    p.closePath();
+    return p;
+  }
+
+  /** A petal-shaped canvas filled with lines of words running from base to tip. */
+  function wordTexture(shape, pal, opts = {}) {
+    const w = opts.w || 512, h = opts.h || 1024;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    const path = shapePath(shape, w, h);
+    g.save();
+    g.clip(path);
+    const base = g.createLinearGradient(0, h, 0, 0);
+    base.addColorStop(0, pal.base[0]);
+    base.addColorStop(1, pal.base[1]);
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+
+    // Rotate so text runs up the petal, from its base toward the tip.
+    g.translate(0, h);
+    g.rotate(-Math.PI / 2);
+    const fs = opts.fontSize || 11;
+    g.font = `${fs}px "JetBrains Mono", ui-monospace, monospace`;
+    g.textBaseline = "middle";
+    let words = 0;
+    for (let y = fs * 0.55; y < w; y += fs * 1.04) {
+      const across = Math.abs(y / w - 0.5) * 2;          // 0 at the midrib, 1 at the edge
+      let x = -rnd() * 260;
+      while (x < h) {
+        const s = (opts.code ? pick(opts.code) : pick(LINES)) + "   ";
+        const along = Math.max(0, x) / h;               // 0 at the base, 1 at the tip
+        let light = pal.lo + (pal.hi - pal.lo) * (0.25 + 0.75 * along) + (rnd() - 0.5) * 10;
+        let sat = pal.sat;
+        if (pal.whiteEdge) { light += across * across * 22; sat -= across * across * 45; }
+        else light += across * 6;
+        g.fillStyle = `hsl(${pal.hue + (rnd() - 0.5) * 10}, ${sat}%, ${Math.min(96, light)}%)`;
+        g.fillText(s, x, y);
+        x += g.measureText(s).width;
+        words += s.trim().split(/\s+/).length;
+      }
+    }
+    g.restore();
+
+    // The bright outline that gives each petal its edge.
+    g.lineJoin = "round";
+    g.strokeStyle = pal.edge;
+    g.globalAlpha = 0.55; g.lineWidth = 9; g.stroke(path);
+    g.globalAlpha = 1; g.lineWidth = 2.5; g.stroke(path);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = maxAniso;
+    // Words fully inside the outline only: about two thirds of the rectangle for petal shapes.
+    return { tex, words: Math.round(words * (shape === "rect" ? 1 : 0.62)) };
+  }
+
+  // ---------------------------------------------------------------- material that writes itself
+
+  const writtenMeshes = [];   // { mesh, uniforms, start, dur, words }
+
+  const VS = `
+    varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+    void main() {
+      vUv = uv;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vView = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const FS = `
+    uniform sampler2D map; uniform float progress;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+    void main() {
+      if (vUv.y > progress) discard;
+      vec4 t = texture2D(map, vUv);
+      if (t.a < 0.5) discard;
+      vec3 n = normalize(vN);
+      if (!gl_FrontFacing) n = -n;
+      float light = 0.68 + 0.42 * abs(dot(n, normalize(vec3(0.35, 0.6, 0.72))));
+      float rim = pow(1.0 - abs(dot(n, normalize(vView))), 2.0);
+      vec3 col = t.rgb * light + t.rgb * rim * 0.4;
+      // The pen: a bright line where the writing has reached.
+      float pen = smoothstep(progress - 0.05, progress, vUv.y) * (1.0 - step(0.999, progress));
+      col += vec3(1.0, 0.78, 0.9) * pen * 1.3;
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+  function written(geo, texInfo, start, dur) {
+    const uniforms = { map: { value: texInfo.tex }, progress: { value: reduced ? 1 : 0 } };
+    const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    writtenMeshes.push({ mesh, uniforms, start, dur, words: texInfo.words });
+    return mesh;
+  }
+
+  /** A curved petal standing on its base: cupped across, bent along, curled at the tip. */
+  function petalGeometry(width, height, { cup = 0, bend = 0, curl = 0, ruffle = 0 }) {
+    const geo = new THREE.PlaneGeometry(width, height, 14, 22);
+    geo.translate(0, height / 2, 0);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / (width / 2), v = pos.getY(i) / height;
+      let z = -cup * u * u * width * 0.5 * (0.3 + 0.7 * v)
+        + bend * v * v * height
+        + curl * Math.pow(Math.max(0, v - 0.65) / 0.35, 2) * height * 0.18
+        + ruffle * Math.sin(u * Math.PI * 2.5 + v * 3) * v * width * 0.05;
+      pos.setZ(i, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // ---------------------------------------------------------------- flowers
+
+  const tex = {};
+  function buildTextures() {
+    tex.hot = [0, 1, 2].map(() => wordTexture("rose", PALETTES.hot));
+    tex.blush = [0, 1, 2].map(() => wordTexture("rose", PALETTES.blush));
+    tex.pastel = [0, 1, 2].map(() => wordTexture("rose", PALETTES.pastel));
+    tex.lily = [0, 1, 2].map(() => wordTexture("lily", PALETTES.lily, { w: 512, h: 1024 }));
+    tex.leaf = [0, 1].map(() => wordTexture("leaf", PALETTES.leaf, { w: 320, h: 1024 }));
+    const code = [`const forYou = "${who || "you"}";`, "bouquet.add(rose);", "bouquet.add(lily);",
+      ...LINES.map((l, i) => `petals[${i}] = "${l}";`)];
+    tex.paper = wordTexture("rect", PALETTES.paper, { w: 1024, h: 1024, code, fontSize: 13 });
+  }
+
+  function rose(kind, start) {
+    const group = new THREE.Group();
+    const N = 28;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1);
+      const h = 0.3 + 0.56 * t;
+      const geo = petalGeometry(h * (0.9 + 0.2 * t), h, { cup: 0.7 - 0.3 * t, bend: -0.16 + 0.44 * t, curl: 0.6 * t, ruffle: 0.7 });
+      const mesh = written(geo, pick(tex[kind]), start + t * 0.9, 1.3);
+      mesh.position.set(0, -0.06 * t, 0.02 + 0.1 * t);
+      mesh.rotation.x = 0.08 + 1.12 * Math.pow(t, 1.25);
+      const holder = new THREE.Group();
+      holder.rotation.y = i * GOLDEN;
+      holder.add(mesh);
+      group.add(holder);
+    }
+    return group;
+  }
+
+  function lily(start) {
+    const group = new THREE.Group();
+    for (let k = 0; k < 6; k++) {
+      const inner = k % 2 === 1;
+      const geo = petalGeometry(inner ? 0.78 : 0.66, 1.3, { cup: 0.45, bend: 0.38, curl: 1.1, ruffle: inner ? 0.5 : 0.2 });
+      const mesh = written(geo, pick(tex.lily), start + (inner ? 0.35 : 0) + k * 0.05, 1.5);
+      mesh.position.z = 0.03;
+      mesh.rotation.x = inner ? 0.72 : 0.82;
+      const holder = new THREE.Group();
+      holder.rotation.y = k * Math.PI / 3;
+      holder.add(mesh);
+      group.add(holder);
+    }
+    // Stamens grow in once the petals are written.
+    const filament = new THREE.MeshBasicMaterial({ color: "#e6f0c8" });
+    const anther = new THREE.MeshBasicMaterial({ color: "#a2401c" });
+    const stamens = new THREE.Group();
+    for (let k = 0; k < 6; k++) {
+      const s = new THREE.Group();
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.75, 6), filament);
+      stalk.position.y = 0.375;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), anther);
+      tip.scale.set(0.6, 1.4, 0.6);
+      tip.position.y = 0.76;
+      s.add(stalk, tip);
+      s.rotation.set(0.38, k * Math.PI / 3 + 0.3, 0, "YXZ");
+      stamens.add(s);
+    }
+    stamens.userData.growAt = start + 1.6;
+    stamens.scale.setScalar(reduced ? 1 : 0.001);
+    growers.push(stamens);
+    group.add(stamens);
+    return group;
+  }
+
+  function leaf(start) {
+    const geo = petalGeometry(0.34, 1.05, { cup: 0.3, bend: 0.3, curl: 0.3 });
+    return written(geo, pick(tex.leaf), start, 1.4);
+  }
+
+  const growers = [];
+
+  // ---------------------------------------------------------------- the bouquet
+
+  const bouquet = new THREE.Group();
+  scene.add(bouquet);
+
+  function aim(obj, pos, from) {
+    // Point the flower's up axis away from where the stems are held, opened out a little.
+    const dir = pos.clone().sub(from);
+    dir.x *= 1.6; dir.z *= 1.6;
+    obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    obj.position.copy(pos);
+  }
+
+  function buildBouquet() {
+    const holdAt = new THREE.Vector3(0, -2.3, 0);
+    const heads = [
+      ["hot", 0.0, 0.42, 0.32], ["blush", -0.56, 0.2, 0.32], ["pastel", 0.56, 0.22, 0.3],
+      ["pastel", -0.28, 0.0, 0.78], ["hot", 0.3, 0.02, 0.74], ["blush", 0.0, 0.62, -0.22],
+      ["hot", -0.62, 0.45, -0.26], ["blush", 0.64, 0.47, -0.24],
+      ["lily", -1.0, 0.4, 0.1], ["lily", 1.0, 0.42, 0.04], ["lily", 0.05, 0.95, -0.5],
+    ];
+    // Order of writing: front roses first, lilies after.
+    heads.forEach(([kind, x, y, z], i) => {
+      const start = 2.4 + i * 0.32;
+      const head = kind === "lily" ? lily(start + 0.6) : rose(kind, start);
+      head.scale.setScalar(kind === "lily" ? 0.55 : 0.6);
+      aim(head, new THREE.Vector3(x, y, z), holdAt);
+      bouquet.add(head);
+
+      // A stem down into the wrapping.
+      const top = new THREE.Vector3(x, y, z);
+      const len = top.distanceTo(holdAt);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, len, 6),
+        new THREE.MeshBasicMaterial({ color: "#245a34" }));
+      stem.position.copy(top.clone().add(holdAt).multiplyScalar(0.5));
+      stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(holdAt).normalize());
+      bouquet.add(stem);
+    });
+
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + 0.3;
+      const l = leaf(1.8 + k * 0.08);
+      l.position.set(Math.sin(a) * 0.5, -0.55, Math.cos(a) * 0.5);
+      l.rotation.set(0, a, 0, "YXZ");
+      l.rotateX(0.75 + (k % 3) * 0.12);
+      bouquet.add(l);
+    }
+
+    // Wrapping paper, made of the code itself; open at the back.
+    const wrapGeo = new THREE.CylinderGeometry(0.95, 0.14, 1.75, 64, 16, true, Math.PI * 0.62, Math.PI * 1.76);
+    const wrap = written(wrapGeo, tex.paper, 1.0, 2.0);
+    wrap.position.y = -1.42;
+    bouquet.add(wrap);
+
+    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 10, 48), new THREE.MeshBasicMaterial({ color: "#d63c7e" }));
+    ribbon.rotation.x = Math.PI / 2;
+    ribbon.position.y = -1.85;
+    ribbon.userData.growAt = 3.2;
+    ribbon.scale.setScalar(reduced ? 1 : 0.001);
+    growers.push(ribbon);
+    bouquet.add(ribbon);
+  }
+
+  // ---------------------------------------------------------------- words streaming in
+
+  let stream = null;
+
+  function buildStream() {
+    // Every phrase, chopped into short pieces, on one texture: 4 across, 64 down.
+    const COLS = 4, ROWS = 64, CW = 512, CH = 32;
+    const atlas = document.createElement("canvas");
+    atlas.width = COLS * CW; atlas.height = ROWS * CH;
+    const g = atlas.getContext("2d");
+    g.font = `22px "JetBrains Mono", ui-monospace, monospace`;
+    g.textBaseline = "middle";
+    g.textAlign = "center";
+    g.fillStyle = "#fff";
+    const pieces = [];
+    for (const line of LINES) {
+      const ws = line.split(" ");
+      for (let i = 0; i < ws.length; i += 3) pieces.push(ws.slice(i, i + 3).join(" "));
+    }
+    const cells = Math.min(COLS * ROWS, pieces.length);
+    for (let i = 0; i < cells; i++)
+      g.fillText(pieces[i], (i % COLS) * CW + CW / 2, Math.floor(i / COLS) * CH + CH / 2, CW - 8);
+    const atlasTex = new THREE.CanvasTexture(atlas);
+
+    // Targets: points on the petals, wherever they end up in the bouquet.
+    bouquet.updateMatrixWorld(true);
+    const surfaces = writtenMeshes.map(w => w.mesh);
+    const count = window.innerWidth < 600 ? 1600 : 2600;
+    const target = new Float32Array(count * 3), from = new Float32Array(count * 3);
+    const delay = new Float32Array(count), word = new Float32Array(count), hue = new Float32Array(count);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      const m = surfaces[Math.floor(rnd() * surfaces.length)];
+      const pos = m.geometry.attributes.position;
+      v.fromBufferAttribute(pos, Math.floor(rnd() * pos.count)).applyMatrix4(m.matrixWorld);
+      target.set([v.x, v.y, v.z], i * 3);
+      const side = rnd() < 0.5 ? -1 : 1;
+      from.set([side * (5 + rnd() * 7), -2.5 + rnd() * 4.5, -3 + rnd() * 5], i * 3);
+      delay[i] = rnd() * 2.6;
+      word[i] = Math.floor(rnd() * cells);
+      hue[i] = rnd();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(target, 3));
+    geo.setAttribute("aFrom", new THREE.BufferAttribute(from, 3));
+    geo.setAttribute("aDelay", new THREE.BufferAttribute(delay, 1));
+    geo.setAttribute("aWord", new THREE.BufferAttribute(word, 1));
+    geo.setAttribute("aHue", new THREE.BufferAttribute(hue, 1));
+
+    const uniforms = { uTime: { value: 0 }, uSize: { value: 0 }, uAtlas: { value: atlasTex } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aFrom; attribute float aDelay; attribute float aWord; attribute float aHue;
+        uniform float uTime; uniform float uSize;
+        varying float vWord; varying float vAlpha; varying float vHue;
+        void main() {
+          float p = clamp((uTime - aDelay) / 2.4, 0.0, 1.0);
+          float e = p < 0.5 ? 4.0 * p * p * p : 1.0 - pow(-2.0 * p + 2.0, 3.0) / 2.0;
+          vec3 pos = mix(aFrom, position, e);
+          pos.y += sin(p * 3.14159) * 0.5 * sin(aDelay * 17.0);
+          vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+          gl_PointSize = uSize / -mv.z;
+          gl_Position = projectionMatrix * mv;
+          vWord = aWord; vHue = aHue;
+          vAlpha = smoothstep(0.0, 0.06, p) * (1.0 - 0.9 * smoothstep(0.82, 1.0, p));
+        }`,
+      fragmentShader: `
+        uniform sampler2D uAtlas;
+        varying float vWord; varying float vAlpha; varying float vHue;
+        void main() {
+          vec2 pc = gl_PointCoord;
+          float band = (pc.y - 0.4375) / 0.125;   // words are 8:1, centred in the square point
+          if (band < 0.0 || band > 1.0) discard;
+          float col = mod(vWord, 4.0), row = floor(vWord / 4.0);
+          vec2 uv = vec2((col + pc.x) / 4.0, 1.0 - (row + band) / 64.0);
+          float a = texture2D(uAtlas, uv).a * vAlpha;
+          if (a < 0.02) discard;
+          gl_FragColor = vec4(mix(vec3(1.0, 0.45, 0.72), vec3(1.0, 0.86, 0.93), vHue) * a, a);
+        }`,
+    });
+    stream = new THREE.Points(geo, mat);
+    stream.frustumCulled = false;
+    scene.add(stream);
+  }
+
+  // ---------------------------------------------------------------- the code panel
+
+  const codeLines = [
+    `const forYou = "${who || "you"}";`,
+    "const petals = [",
+    ...LINES.map(l => `  "${l}",`),
+    "];",
+    "bouquet.write(petals); // one line per petal",
+  ];
+  const linesEl = document.getElementById("lines");
+  let typedLine = 0, typedChar = 0, typeClock = 0;
+  const visible = () => (window.innerWidth <= 520 ? 4 : 6);
+
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function highlight(s) {
+    const cm = s.indexOf("//");
+    let code = cm >= 0 ? s.slice(0, cm) : s, comment = cm >= 0 ? s.slice(cm) : "";
+    code = esc(code)
+      .replace(/"[^"]*"?/g, m => `<span class="str">${m}</span>`)
+      .replace(/\b(const|let)\b/g, '<span class="kw">$1</span>');
+    return code + (comment ? `<span class="cm">${esc(comment)}</span>` : "");
+  }
+
+  function renderCode() {
+    const n = visible();
+    const last = Math.min(typedLine, codeLines.length - 1);
+    const first = Math.max(0, last - n + 1);
+    let html = "";
+    for (let i = first; i <= last; i++) {
+      const now = i === typedLine;
+      const text = now ? codeLines[i].slice(0, typedChar) : codeLines[i];
+      html += `<div class="ln${now ? " now" : ""}"><span class="no">${i + 1}</span><span class="src">${highlight(text)}${now ? '<span class="caret"></span>' : ""}</span></div>`;
+    }
+    linesEl.innerHTML = html;
+  }
+
+  function typeCode(dt) {
+    if (typedLine >= codeLines.length) return;
+    typeClock += dt;
+    const step = 0.028;
+    let changed = false;
+    while (typeClock >= step && typedLine < codeLines.length) {
+      typeClock -= step;
+      typedChar++;
+      changed = true;
+      if (typedChar > codeLines[typedLine].length) {
+        if (typedLine === codeLines.length - 1) { typedChar = codeLines[typedLine].length; break; }
+        typedLine++; typedChar = 0;
+        typeClock -= 0.12;   // a breath between lines
+      }
+    }
+    if (changed) renderCode();
+  }
+
+  // ---------------------------------------------------------------- run
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // Far enough that the bouquet fills the top two thirds; further back on narrow screens.
+    const halfH = Math.tan((camera.fov * Math.PI) / 360);
+    const dist = Math.max(2.9 / halfH / 1, 1.55 / (halfH * camera.aspect));
+    camera.position.set(0, -0.45, dist);
+    camera.updateProjectionMatrix();
+    if (stream) stream.material.uniforms.uSize.value = 680 * renderer.getPixelRatio() * (h / 900);
+  }
+
+  const countEl = document.getElementById("count");
+  const titleEl = document.getElementById("title");
+  const hintEl = document.getElementById("hint");
+  let shownCount = -1, clock0 = 0, last = 0, titled = false;
+  const STREAM_END = 6.5;
+
+  function frame(ms) {
+    if (!clock0) clock0 = last = ms;
+    const t = (ms - clock0) / 1000 + (reduced ? 30 : 0);
+    const dt = Math.min(0.05, (ms - last) / 1000);
+    last = ms;
+
+    let words = 0;
+    for (const w of writtenMeshes) {
+      const p = Math.min(1, Math.max(0, (t - w.start) / w.dur));
+      w.uniforms.progress.value = p < 1 ? p * 1.02 : 1.01;
+      words += w.words * p;
+    }
+    for (const g of growers) {
+      const p = Math.min(1, Math.max(0, (t - g.userData.growAt) / 0.8));
+      g.scale.setScalar(Math.max(0.001, 1 - Math.pow(1 - p, 3)));
+    }
+    if (stream) {
+      stream.material.uniforms.uTime.value = t;
+      if (t > STREAM_END + 2.6) { scene.remove(stream); stream = null; }
+    }
+
+    const n = Math.round(words);
+    if (n !== shownCount) { shownCount = n; countEl.textContent = n.toLocaleString("en-US"); }
+    if (!titled && t > 5.5) { titled = true; titleEl.classList.add("shown"); hintEl.classList.add("shown"); }
+    if (t > 0.8) typeCode(reduced ? 99 : dt);
+
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  async function boot() {
+    try { await document.fonts.load('22px "JetBrains Mono"'); } catch (e) { /* the fallback monospace is fine */ }
+    buildTextures();
+    buildBouquet();
+    if (!reduced) buildStream();
+    resize();
+    addEventListener("resize", resize);
+    renderCode();
+    requestAnimationFrame(frame);
+  }
+  boot();
+})();
+</script>

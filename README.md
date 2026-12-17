@@ -12,8 +12,9 @@ which Windows already has).
 
 ## Web version
 
-The same scene runs in a browser: `docs/index.html` is one self-contained file (art inlined), ready
-for GitHub Pages or any static host. Add a name after `#` in the link to personalise the title:
+In the browser it's a 3D bouquet whose petals, leaves and wrapping are written from lines of words
+(`web/written.html`; the words are the `LINES` list at the top). The first, illustrated version is at
+`docs/classic.html`. Add a name after `#` in the link to personalise the title:
 `.../#Priya` shows "For Priya" (hyphens become spaces).
 
 Rebuild it after changing the art, layout or `web/page.html`:
@@ -25,7 +26,7 @@ python3 tools/build_web.py
 ## Change the message
 
 Windows app: edit `Title` and `Subtitle` in `src/Bouquet/Program.cs`, then rebuild.
-Web page: edit the `h1` and `.sub` text in `web/page.html`, then run `tools/build_web.py`.
+Web page: edit `LINES` and the `h1` in `web/written.html`, then run `tools/build_web.py`.
 
 ## Build
 
