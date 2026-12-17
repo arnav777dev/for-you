@@ -3,7 +3,7 @@
 Run:  python3 tools/build_web.py
 Writes:
   web/dist/artifact.html  the page body, for publishing as a Claude artifact
-  site/index.html         a complete HTML document, for GitHub Pages or any static host
+  docs/index.html         a complete HTML document, for GitHub Pages or any static host
 """
 import base64
 import json
@@ -25,7 +25,7 @@ out = ROOT / "web" / "dist" / "artifact.html"
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(page)
 
-site = ROOT / "site" / "index.html"
+site = ROOT / "docs" / "index.html"
 site.parent.mkdir(exist_ok=True)
 site.write_text(
     '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
